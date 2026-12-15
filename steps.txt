@@ -1,6 +1,13 @@
 1. obtener la documentación de AWS
 2. extraer el contenido y crear directamente los markdown
 3. limpiar el texto
+    -remover los anclas
+    -remover las imagenes
+    -remover las imagenes de los encabezados
+    -remover todos los **Topics**
+    -remover todos los: Return to [AWS services](amazon-web-services-cloud-platform.md).
+    -reemplazar todas las comillas ’ por ' y "
+    - Quitar los enlaces.
 4. hacer el chunking
 5. generar los embeddings
 6. almacernarlos en la db
