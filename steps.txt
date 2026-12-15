@@ -1,5 +1,5 @@
-1. obtener los PDFs
-2. extraer el texto de los PDFs
+1. obtener la documentación de AWS
+2. extraer el contenido y crear directamente los markdown
 3. limpiar el texto
 4. hacer el chunking
 5. generar los embeddings
