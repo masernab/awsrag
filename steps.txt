@@ -1,0 +1,10 @@
+1. obtener los PDFs
+2. extraer el texto de los PDFs
+3. limpiar el texto
+4. hacer el chunking
+5. generar los embeddings
+6. almacernarlos en la db
+7. hacer el retrival
+8. implementar el llm + context
+9. responder
+10. evaluar el RAG
