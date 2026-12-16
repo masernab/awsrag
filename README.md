@@ -1,20 +1,6 @@
-# my_aws_rag
+# AWS RAG
 
 RAG pipeline over AWS documentation (markdown files).
-
-## Project layout
-
-- `aws_docs/` — raw markdown source (never modified).
-- `aws_docs_clean/` — output of the cleaning step.
-- `vector_db/` — persisted Chroma vector store, created by the ingest step (git-ignored).
-- `src/my_aws_rag/` — Python package:
-  - `cleaning.py` — cleans the raw markdown.
-  - `estimates.py` — counts tokens in the knowledge base and estimates embedding cost.
-  - `ingest.py` — loads, chunks and embeds the cleaned docs into Chroma; also visualizes the store.
-  - `retrieve.py` — CLI to query the vector store and inspect the returned chunks.
-  - `answer.py` — RAG answer: retrieves context and asks the LLM.
-  - `app.py` — Gradio chat UI on top of `answer.py`.
-- `steps.txt` — pipeline roadmap: clean → chunk → embed → store → retrieve → LLM + context → evaluate.
 
 ## Installation
 
