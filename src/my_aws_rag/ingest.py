@@ -81,8 +81,8 @@ def visualize_vectorstore(random_state=42):
             f"No vector store found at {DB_NAME}. Run ingest without --visualize first."
         )
 
-    # embeddings = HuggingFaceEmbeddings(model_name=EMBEDDING_MODEL_NAME)
-    embeddings = OpenAIEmbeddings(model="text-embedding-3-large")
+    embeddings = HuggingFaceEmbeddings(model_name=EMBEDDING_MODEL_NAME)
+    # embeddings = OpenAIEmbeddings(model="text-embedding-3-large")
     collection = Chroma(
         persist_directory=DB_NAME, embedding_function=embeddings
     )._collection
