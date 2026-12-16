@@ -13,6 +13,7 @@ RAG pipeline over AWS documentation (markdown files).
   - `ingest.py` — loads, chunks and embeds the cleaned docs into Chroma; also visualizes the store.
   - `retrieve.py` — CLI to query the vector store and inspect the returned chunks.
   - `answer.py` — RAG answer: retrieves context and asks the LLM.
+  - `app.py` — Gradio chat UI on top of `answer.py`.
 - `steps.txt` — pipeline roadmap: clean → chunk → embed → store → retrieve → LLM + context → evaluate.
 
 ## Installation
@@ -165,7 +166,20 @@ print_answer(response, docs)
 - Number of chunks sent to the LLM: `RETRIEVAL_K` in `answer.py`.
 - LLM: `MODEL` in `answer.py`.
 
-### 7. Evaluate the RAG
+### 7. Chat UI (Gradio)
+
+```bash
+uv run python -m my_aws_rag.app
+```
+
+Open http://127.0.0.1:7860 in the browser. Type a question and press Enter or **Send**:
+
+- The answer appears in the chat. Follow-up questions use the conversation history.
+- Below the chat, **Retrieved documents** lists the chunks used for the last answer (rank, `doc_type` and source file).
+- Click a document to open a modal with the retrieved chunk and the full source markdown file from `aws_docs_clean/`. **Close** hides it.
+- **Clear** resets the chat and the document list.
+
+### 8. Evaluate the RAG
 
 Not implemented yet: evaluation is the last step of the roadmap in `steps.txt`. Until then, check quality by hand:
 
