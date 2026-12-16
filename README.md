@@ -32,9 +32,29 @@ OPENAI_API_KEY=sk-...
 
 The first time you ingest or query, the local embedding model `all-MiniLM-L6-v2` is downloaded from Hugging Face, so the first run takes longer.
 
+## Quick start
+
+One command prepares everything that is missing and opens the chat UI in the browser:
+
+```bash
+uv run my-aws-rag
+```
+
+It runs these steps in order:
+
+1. Cleans `aws_docs/` into `aws_docs_clean/`, unless `aws_docs_clean/` already has markdown files.
+2. Ingests the cleaned docs into `vector_db/`, unless the vector store already exists.
+3. Launches the Gradio chat UI at http://127.0.0.1:7860 and opens it in the browser.
+
+It stops early if `OPENAI_API_KEY` is not set. To redo the cleaning and ingestion (for example after changing the source docs or the chunking settings), run:
+
+```bash
+uv run my-aws-rag --rebuild
+```
+
 ## Usage
 
-Run all commands from the project root. The typical order is:
+To run each step on its own, use the commands below from the project root. The typical order is:
 
 1. Clean the markdown → `aws_docs_clean/`
 2. (Optional) Estimate tokens and cost

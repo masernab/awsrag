@@ -24,7 +24,7 @@ dependencies = [
 ]
 
 [project.scripts]
-my-aws-rag = "my_aws_rag:main"
+my-aws-rag = "my_aws_rag.run:main"
 
 [build-system]
 requires = ["uv_build>=0.12.2,<0.13.0"]
