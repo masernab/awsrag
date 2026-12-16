@@ -1,52 +1,57 @@
-from glob import glob
+from collections import Counter
 from pathlib import Path
 
-import tiktoken
+from dotenv import load_dotenv
+from langchain_community.document_loaders import DirectoryLoader, TextLoader
+from langchain_text_splitters import RecursiveCharacterTextSplitter
 
+
+MODEL = "gpt-6-luna"
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-KNOWLEDGE_BASE_GLOB = str(PROJECT_ROOT / "aws_docs_clean" / "**" / "*.md")
-ENCODING_NAME = "o200k_base"
-# Price in USD per 1M input tokens. Adjust to the model you plan to use.
-PRICE_PER_MILLION_TOKENS = 0.13
+DB_NAME = str(PROJECT_ROOT / "vector_db")
+KNOWLEDGE_BASE_PATH = str(PROJECT_ROOT / "aws_docs_clean")
+ROOT_DOC_TYPE = "general"
+CHUNK_SIZE = 1000
+CHUNK_OVERLAP = 200
+
+load_dotenv(override=True)
 
 
-def count_characters_in_all_documents(files):
-    entire_knowledge_base = ""
-
-    for file_path in files:
-        with open(file_path, "r", encoding="utf-8") as f:
-            entire_knowledge_base += f.read()
-            entire_knowledge_base += "\n\n"
-
-    print(f"Total characters in knowledge base: {len(entire_knowledge_base):,}")
-
-    return entire_knowledge_base
+def get_doc_type(source, base_path=KNOWLEDGE_BASE_PATH):
+    """Return the top-level subfolder of a file, or ROOT_DOC_TYPE if it sits in the base folder."""
+    relative_parts = Path(source).relative_to(base_path).parts
+    return relative_parts[0] if len(relative_parts) > 1 else ROOT_DOC_TYPE
 
 
-def count_tokens_in_all_documents(entire_knowledge_base):
-    encoding = tiktoken.get_encoding(ENCODING_NAME)
-    tokens = encoding.encode(entire_knowledge_base, disallowed_special=())
-    token_count = len(tokens)
-    print(f"Total tokens ({ENCODING_NAME}): {token_count:,}")
+def load_documents():
+    loader = DirectoryLoader(
+        KNOWLEDGE_BASE_PATH,
+        glob="**/*.md",
+        loader_cls=TextLoader,
+        loader_kwargs={"encoding": "utf-8"},
+    )
+    documents = loader.load()
+    for doc in documents:
+        doc.metadata["doc_type"] = get_doc_type(doc.metadata["source"])
 
-    return token_count
-
-
-def estimate_cost(token_count, price_per_million_tokens=PRICE_PER_MILLION_TOKENS):
-    cost = token_count / 1_000_000 * price_per_million_tokens
-    print(f"Estimated cost at ${price_per_million_tokens}/1M tokens: ${cost:,.4f}")
-
-    return cost
+    return documents
 
 
-def get_estimates(knowledge_base_path):
-    files = glob(knowledge_base_path, recursive=True)
-    print(f"Found {len(files)} files in the knowledge base")
+def create_chunks(documents, chunk_size=CHUNK_SIZE, chunk_overlap=CHUNK_OVERLAP):
+    """Split documents into overlapping chunks, preferring markdown boundaries."""
+    text_splitter = RecursiveCharacterTextSplitter(
+        chunk_size=chunk_size,
+        chunk_overlap=chunk_overlap,
+        separators=["\n## ", "\n### ", "\n#### ", "\n\n", "\n", ". ", " ", ""],
+        add_start_index=True,
+    )
+    chunks = text_splitter.split_documents(documents)
+    print(f"Split {len(documents)} documents into {len(chunks):,} chunks")
 
-    entire_knowledge_base = count_characters_in_all_documents(files)
-    token_count = count_tokens_in_all_documents(entire_knowledge_base)
-    estimate_cost(token_count)
+    return chunks
 
 
 if __name__ == "__main__":
-    get_estimates(KNOWLEDGE_BASE_GLOB)
+    documents = load_documents()
+    chunks = create_chunks(documents)
+    print(Counter(chunk.metadata["doc_type"] for chunk in chunks))
