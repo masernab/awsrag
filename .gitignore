@@ -16,3 +16,6 @@ wheels/
 
 # Generated vector store (rebuild with: uv run python -m my_aws_rag.ingest)
 vector_db/
+
+# Generated cleaned docs (rebuild with the cleaning step)
+aws_docs_clean/
