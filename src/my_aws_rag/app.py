@@ -6,7 +6,9 @@ import gradio as gr
 from langchain_core.documents import Document
 
 from my_aws_rag.answer import answer_question
-from my_aws_rag.ingest import KNOWLEDGE_BASE_PATH
+from my_aws_rag.config import get_settings
+
+KNOWLEDGE_BASE_PATH = get_settings().clean_docs_dir
 
 CSS = """
 #doc-modal {

@@ -1,31 +1,22 @@
 import argparse
-import os
 from collections import Counter
 from pathlib import Path
 
 import numpy as np
 import plotly.express as px
 import plotly.graph_objects as go
-from dotenv import load_dotenv
 from langchain_chroma import Chroma
 from langchain_community.document_loaders import DirectoryLoader, TextLoader
 from langchain_core.documents import Document
-from langchain_huggingface import HuggingFaceEmbeddings
-from langchain_openai import OpenAIEmbeddings
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from sklearn.manifold import TSNE
 
-MODEL = "gpt-6-luna"
-EMBEDDING_MODEL_NAME = "all-MiniLM-L6-v2"
-# EMBEDDING_MODEL_NAME = "text-embedding-3-large"
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-DB_NAME = str(PROJECT_ROOT / "vector_db")
-KNOWLEDGE_BASE_PATH = str(PROJECT_ROOT / "aws_docs_clean")
-ROOT_DOC_TYPE = "general"
-CHUNK_SIZE = 1000
-CHUNK_OVERLAP = 200
+from my_aws_rag.config import get_settings
+from my_aws_rag.providers import get_embeddings, get_vectorstore
 
-load_dotenv(override=True)
+settings = get_settings()
+KNOWLEDGE_BASE_PATH = str(settings.clean_docs_dir)
+ROOT_DOC_TYPE = "general"
 
 
 def get_doc_type(source, base_path=KNOWLEDGE_BASE_PATH):
@@ -48,8 +39,10 @@ def load_documents():
     return documents
 
 
-def create_chunks(documents, chunk_size=CHUNK_SIZE, chunk_overlap=CHUNK_OVERLAP):
+def create_chunks(documents, chunk_size=None, chunk_overlap=None):
     """Split documents into overlapping chunks, preferring markdown boundaries."""
+    chunk_size = chunk_size or settings.chunk_size
+    chunk_overlap = chunk_overlap if chunk_overlap is not None else settings.chunk_overlap
     text_splitter = RecursiveCharacterTextSplitter(
         chunk_size=chunk_size, chunk_overlap=chunk_overlap
     )
@@ -60,32 +53,32 @@ def create_chunks(documents, chunk_size=CHUNK_SIZE, chunk_overlap=CHUNK_OVERLAP)
 
 
 def create_vectors_and_store(chunks: list[Document]):
-    embeddings = HuggingFaceEmbeddings(model_name=EMBEDDING_MODEL_NAME)
-    # embeddings = OpenAIEmbeddings(model="text-embedding-3-large")
+    db_dir = settings.vector_db_dir
+    print(
+        f"Embedding with {settings.embedding_provider}:{settings.embedding_model} "
+        f"into {db_dir.relative_to(settings.vector_db_root.parent)}/"
+    )
 
-    if os.path.exists(DB_NAME):
-        Chroma(
-            persist_directory=DB_NAME, embedding_function=embeddings
-        ).delete_collection()
+    if db_dir.exists():
+        get_vectorstore(settings).delete_collection()
 
     vectorstore = Chroma.from_documents(
-        documents=chunks, embedding=embeddings, persist_directory=DB_NAME
+        documents=chunks,
+        embedding=get_embeddings(settings),
+        persist_directory=str(db_dir),
     )
     print(f"Vectorstore created with {vectorstore._collection.count()} documents")
 
 
 def visualize_vectorstore(random_state=42):
     """Project the stored embeddings to 3D with t-SNE and show them colored by doc_type."""
-    if not os.path.exists(DB_NAME):
+    if not settings.vector_db_dir.exists():
         raise SystemExit(
-            f"No vector store found at {DB_NAME}. Run ingest without --visualize first."
+            f"No vector store found at {settings.vector_db_dir}. "
+            "Run ingest without --visualize first."
         )
 
-    embeddings = HuggingFaceEmbeddings(model_name=EMBEDDING_MODEL_NAME)
-    # embeddings = OpenAIEmbeddings(model="text-embedding-3-large")
-    collection = Chroma(
-        persist_directory=DB_NAME, embedding_function=embeddings
-    )._collection
+    collection = get_vectorstore(settings)._collection
     result = collection.get(include=["embeddings", "documents", "metadatas"])
 
     vectors = np.array(result["embeddings"])  # shape: (n_chunks, embedding_dim)

@@ -108,12 +108,10 @@ uv run python -m my_aws_rag.ingest
 This:
 
 1. Loads every `.md` file under `aws_docs_clean/`. Each document gets a `doc_type` metadata field: the name of its top-level subfolder, or `general` if the file sits directly in `aws_docs_clean/`.
-2. Splits the documents into chunks of 1000 characters with 200 characters of overlap (`CHUNK_SIZE` and `CHUNK_OVERLAP` in `ingest.py`).
-3. Embeds the chunks with `all-MiniLM-L6-v2` (local, free) and stores them in `vector_db/`.
+2. Splits the documents into chunks of 1000 characters with 200 characters of overlap (`CHUNK_SIZE` and `CHUNK_OVERLAP` settings).
+3. Embeds the chunks with the configured embedding model (default `all-MiniLM-L6-v2`, local and free) and stores them in `vector_db/<provider>__<model>/`.
 
-Every run **deletes the existing collection and rebuilds it from scratch**. Re-run ingestion whenever you change the cleaned docs, the chunking settings or the embedding model.
-
-To use OpenAI embeddings instead, switch the commented lines in `ingest.py` (`EMBEDDING_MODEL_NAME` / `OpenAIEmbeddings`). The same embedding model must be used in `retrieve.py` and `answer.py`, otherwise queries will not match the stored vectors.
+Every run **deletes that model's collection and rebuilds it from scratch**. Re-run ingestion whenever you change the cleaned docs or the chunking settings. Each embedding model has its own folder, so switching models never mixes vectors: ingest once per model and switch back and forth freely (see [Configuration](#configuration)).
 
 ### 4. Visualize the vector store (optional)
 
@@ -135,7 +133,7 @@ Useful to check what the retriever finds for a question before involving the LLM
 ```bash
 uv run python -m my_aws_rag.retrieve "How do I enable versioning on an S3 bucket?"
 
-# Return more chunks (default: 4)
+# Return a different number of chunks (default: RETRIEVAL_K setting)
 uv run python -m my_aws_rag.retrieve "What is an IAM role?" -k 8
 ```
 
@@ -147,7 +145,7 @@ Each result shows its rank, `doc_type`, source file and chunk text.
 uv run python -m my_aws_rag.answer "How do I enable versioning on an S3 bucket?"
 ```
 
-The script retrieves the 10 most relevant chunks (`RETRIEVAL_K` in `answer.py`), adds them to an AWS-expert system prompt and sends the question to the LLM (`MODEL` in `answer.py`). It prints the answer followed by the context chunks used, so you can check where the answer came from. The model answers in the language of the question.
+The script retrieves the `RETRIEVAL_K` most relevant chunks (default 10), adds them to an AWS-expert system prompt and sends the question to the configured LLM (`LLM_MODEL`). It prints the answer followed by the context chunks used, so you can check where the answer came from. The model answers in the language of the question.
 
 Wrap the question in quotes so the shell passes it as a single argument.
 
@@ -169,8 +167,7 @@ print_answer(response, docs)
 #### Changing the behaviour
 
 - System prompt: edit `SYSTEM_PROMPT` in `answer.py`. Keep the `{context}` placeholder, which is where the retrieved chunks go.
-- Number of chunks sent to the LLM: `RETRIEVAL_K` in `answer.py`.
-- LLM: `MODEL` in `answer.py`.
+- Number of chunks, LLM, embeddings and chunking: see [Configuration](#configuration).
 
 ### 7. Chat UI (Gradio)
 
@@ -193,8 +190,38 @@ Not implemented yet: evaluation is the last step of the roadmap in `steps.txt`. 
 2. Use `answer` and compare the answer with the printed context chunks.
 3. Use `ingest --visualize` to check that documents of the same `doc_type` cluster together.
 
+## Configuration
+
+All settings live in one place, `src/my_aws_rag/config.py`, with sensible defaults. Override any of them without touching code, either in `.env` or as an environment variable (see `.env.example` for the full list):
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| `EMBEDDING_PROVIDER` | `huggingface` | `huggingface` or `openai` |
+| `EMBEDDING_MODEL` | `all-MiniLM-L6-v2` | e.g. `text-embedding-3-large` with `openai` |
+| `CHUNK_SIZE` / `CHUNK_OVERLAP` | `1000` / `200` | Re-ingest with `--rebuild` after changing |
+| `RETRIEVAL_K` | `10` | Chunks sent to the LLM |
+| `LLM_PROVIDER` | `openai` | |
+| `LLM_MODEL` | `gpt-6-luna` | |
+| `LLM_TEMPERATURE` | `0` | |
+| `LLM_REASONING_EFFORT` | `none` | Leave empty for models without reasoning |
+
+Show the active configuration:
+
+```bash
+uv run python -m my_aws_rag.config
+```
+
+Try a different model for a single run (Bash syntax; in PowerShell set `$env:LLM_MODEL = "..."` first):
+
+```bash
+LLM_MODEL=gpt-6-luna-mini uv run python -m my_aws_rag.answer "What is an IAM role?"
+```
+
+Switching the embedding model: set `EMBEDDING_PROVIDER` / `EMBEDDING_MODEL` and run `uv run python -m my_aws_rag.ingest` once. The vectors go to their own folder (`vector_db/openai__text-embedding-3-large/`, for example), and every module reads from the folder that matches the configured model.
+
+To add a new provider (e.g. Anthropic or Ollama), add its name to the `Literal` in `config.py` and a branch in `src/my_aws_rag/providers.py`.
+
 ## Troubleshooting
 
-- **The answer or retrieve step finds nothing, or fails to open the store**: run the ingestion first; `vector_db/` must exist.
+- **The answer or retrieve step finds nothing, or fails to open the store**: run the ingestion for the configured embedding model first; `vector_db/<provider>__<model>/` must exist.
 - **Authentication errors from OpenAI**: check that `.env` exists in the project root and has a valid `OPENAI_API_KEY`.
-- **Irrelevant chunks after changing the embedding model**: re-run the ingestion so the stored vectors use the same model as the query.

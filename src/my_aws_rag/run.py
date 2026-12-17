@@ -5,12 +5,12 @@ import os
 import sys
 from pathlib import Path
 
-from dotenv import load_dotenv
+from my_aws_rag.config import get_settings
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-RAW_DOCS_DIR = PROJECT_ROOT / "aws_docs"
-CLEAN_DOCS_DIR = PROJECT_ROOT / "aws_docs_clean"
-VECTOR_DB_DIR = PROJECT_ROOT / "vector_db"
+settings = get_settings()
+RAW_DOCS_DIR = settings.raw_docs_dir
+CLEAN_DOCS_DIR = settings.clean_docs_dir
+VECTOR_DB_DIR = settings.vector_db_dir
 
 
 def has_markdown(directory: Path) -> bool:
@@ -33,10 +33,17 @@ def run_cleaning(force: bool) -> None:
 
 def run_ingestion(force: bool) -> None:
     if not force and VECTOR_DB_DIR.is_dir() and any(VECTOR_DB_DIR.iterdir()):
-        print(f"[2/3] Vector store found in {VECTOR_DB_DIR.name}/, skipping ingestion.")
+        print(
+            f"[2/3] Vector store found in {VECTOR_DB_DIR.parent.name}/{VECTOR_DB_DIR.name}/, "
+            "skipping ingestion."
+        )
         return
 
-    from my_aws_rag.ingest import create_chunks, create_vectors_and_store, load_documents
+    from my_aws_rag.ingest import (
+        create_chunks,
+        create_vectors_and_store,
+        load_documents,
+    )
 
     print("[2/3] Ingesting docs into the vector store (this can take a while)...")
     documents = load_documents()
@@ -62,9 +69,13 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    load_dotenv(PROJECT_ROOT / ".env", override=True)
-    if not os.getenv("OPENAI_API_KEY"):
+    if settings.needs_openai_key and not os.getenv("OPENAI_API_KEY"):
         sys.exit("OPENAI_API_KEY is not set. Create a .env file in the project root with your key.")
+
+    print(
+        f"Embeddings: {settings.embedding_provider}:{settings.embedding_model} | "
+        f"LLM: {settings.llm_provider}:{settings.llm_model} | k={settings.retrieval_k}"
+    )
 
     run_cleaning(force=args.rebuild)
     run_ingestion(force=args.rebuild)

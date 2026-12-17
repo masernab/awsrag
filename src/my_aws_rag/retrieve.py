@@ -1,25 +1,23 @@
 import argparse
 
-from langchain_chroma import Chroma
-from langchain_huggingface import HuggingFaceEmbeddings
-
-from my_aws_rag.ingest import DB_NAME, EMBEDDING_MODEL_NAME
-
-DEFAULT_K = 4
+from my_aws_rag.config import get_settings
+from my_aws_rag.providers import get_vectorstore
 
 
-def load_retriever(k=DEFAULT_K):
+def load_retriever(k=None):
     """Open the persisted vector store and return a retriever for the k closest chunks."""
-    embeddings = HuggingFaceEmbeddings(model_name=EMBEDDING_MODEL_NAME)
-    vectorstore = Chroma(persist_directory=DB_NAME, embedding_function=embeddings)
-    return vectorstore.as_retriever(search_kwargs={"k": k})
+    k = k or get_settings().retrieval_k
+    return get_vectorstore().as_retriever(search_kwargs={"k": k})
 
 
 def main():
     parser = argparse.ArgumentParser(description="Query the vector database.")
     parser.add_argument("query", help="Question to search for.")
     parser.add_argument(
-        "-k", type=int, default=DEFAULT_K, help="Number of chunks to return."
+        "-k",
+        type=int,
+        default=None,
+        help="Number of chunks to return (default: RETRIEVAL_K setting).",
     )
     args = parser.parse_args()
 

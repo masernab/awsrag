@@ -7,22 +7,13 @@
 
 import argparse
 
-from dotenv import load_dotenv
-from langchain_chroma import Chroma
 from langchain_core.documents import Document
 from langchain_core.messages import HumanMessage, SystemMessage, convert_to_messages
-from langchain_huggingface import HuggingFaceEmbeddings
-from langchain_openai import ChatOpenAI
 
-from my_aws_rag.ingest import DB_NAME, EMBEDDING_MODEL_NAME
+from my_aws_rag.config import get_settings
+from my_aws_rag.providers import get_llm, get_vectorstore
 
-load_dotenv(override=True)
-
-MODEL = "gpt-6-luna"
-
-embeddings = HuggingFaceEmbeddings(model_name=EMBEDDING_MODEL_NAME)
-# embeddings = OpenAIEmbeddings(model="text-embedding-3-large")
-RETRIEVAL_K = 10
+settings = get_settings()
 
 SYSTEM_PROMPT = """
 You are an expert AWS assistant. You answer questions about Amazon Web Services
@@ -50,16 +41,15 @@ Context (AWS documentation excerpts):
 {context}
 """
 
-vectorstore = Chroma(persist_directory=DB_NAME, embedding_function=embeddings)
-retriever = vectorstore.as_retriever()
-llm = ChatOpenAI(temperature=0, model_name=MODEL, reasoning_effort="none")
+retriever = get_vectorstore(settings).as_retriever()
+llm = get_llm(settings)
 
 
 def fetch_context(question: str) -> list[Document]:
     """
     Retrieve relevant context documents for a question.
     """
-    return retriever.invoke(question, k=RETRIEVAL_K)
+    return retriever.invoke(question, k=settings.retrieval_k)
 
 
 def combined_question(question: str, history: list[dict] = []) -> str:
