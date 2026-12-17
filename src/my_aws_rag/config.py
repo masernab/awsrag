@@ -25,7 +25,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 ENV_FILE = PROJECT_ROOT / ".env"
 
 # Export .env into os.environ so provider SDKs (e.g. OPENAI_API_KEY) can see it.
-load_dotenv(ENV_FILE, override=True)
+load_dotenv(ENV_FILE)
 
 
 class Settings(BaseSettings):
