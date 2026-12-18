@@ -61,6 +61,7 @@ To run each step on its own, use the commands below from the project root. The t
 3. Ingest → `vector_db/`
 4. (Optional) Visualize the vector store
 5. Retrieve chunks or ask questions
+6. Evaluate retrieval and answers
 
 ### 1. Clean the markdown
 
@@ -184,11 +185,40 @@ Open http://127.0.0.1:7860 in the browser. Type a question and press Enter or **
 
 ### 8. Evaluate the RAG
 
-Not implemented yet: evaluation is the last step of the roadmap in `steps.txt`. Until then, check quality by hand:
+The test set lives in `evaluation/tests.jsonl`: one question per line, with the keywords the retrieved context should contain, a reference answer, a category (`direct_fact`, `numerical`, `temporal`, `comparative`, `relationship`, `spanning`, `holistic`) and the source docs.
 
-1. Use `retrieve` to confirm the right chunks come back for a question.
-2. Use `answer` and compare the answer with the printed context chunks.
-3. Use `ingest --visualize` to check that documents of the same `doc_type` cluster together.
+Two evaluations are available, and they can be run separately:
+
+- **Retrieval** (no LLM, free): for each question, the retrieved chunks are scored against its keywords with **MRR** (how high the first chunk with the keyword ranks), **nDCG** (quality of the whole ranking) and **keyword coverage** (share of keywords found in any chunk).
+- **Answers** (LLM judge): the RAG answers each question, and the configured LLM grades the answer against the reference answer for **accuracy**, **completeness** and **relevance**, from 1 to 5. Each question costs two LLM calls.
+
+#### Evaluation UI (Gradio)
+
+```bash
+uv run python -m my_aws_rag.eval_app
+```
+
+Opens in the browser. At the top, choose the categories to include and a **Max questions** limit (0 = all). Then:
+
+- **Retrieval** tab: pick `k` (chunks retrieved) and click **Run retrieval evaluation**. Shows the overall metrics, a bar chart per category, a box plot of per-question MRR, a sortable per-question table and a CSV download.
+- **Answers (LLM judge)** tab: click **Run answer evaluation**. Shows the average scores, a bar chart per category, the distribution of 1–5 scores, a per-question table with the generated answer and the judge's feedback, and a CSV download. Try a small **Max questions** first to keep costs down. A question that fails is recorded in the table and left out of the averages.
+
+#### Evaluation from the command line
+
+```bash
+# Retrieval only, over the whole test set
+uv run python -m my_aws_rag.evaluation
+
+# Different number of chunks (default: RETRIEVAL_K setting)
+uv run python -m my_aws_rag.evaluation -k 5
+
+# Retrieval and answers
+uv run python -m my_aws_rag.evaluation --answers
+```
+
+Prints the averages per category and an `ALL` line.
+
+Besides the metrics, you can still check quality by hand with `retrieve`, `answer` and `ingest --visualize`.
 
 ## Configuration
 

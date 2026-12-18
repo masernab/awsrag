@@ -14,6 +14,7 @@ reference answer and scores accuracy, completeness and relevance from 1 to 5.
 Run over the whole test set with:
     uv run python -m my_aws_rag.evaluation             # retrieval only
     uv run python -m my_aws_rag.evaluation --answers   # retrieval and answers
+    uv run python -m my_aws_rag.eval_app               # Gradio UI with charts
 """
 
 import argparse
