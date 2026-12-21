@@ -30,7 +30,7 @@ Then edit `.env`:
 OPENAI_API_KEY=sk-...
 ```
 
-The first time you ingest or query, the local embedding model `all-MiniLM-L6-v2` is downloaded from Hugging Face, so the first run takes longer.
+The first time you ingest or query, the local embedding model `all-MiniLM-L6-v2` and the reranker `cross-encoder/ms-marco-MiniLM-L6-v2` are downloaded from Hugging Face, so the first run takes longer.
 
 ## Quick start
 
@@ -138,7 +138,14 @@ uv run python -m my_aws_rag.retrieve "How do I enable versioning on an S3 bucket
 uv run python -m my_aws_rag.retrieve "What is an IAM role?" -k 8
 ```
 
-Each result shows its rank, `doc_type`, source file and chunk text.
+Each result shows its rank, `doc_type`, source file, reranker score and chunk text.
+
+Retrieval works in two stages:
+
+1. **Vector search**: the question is embedded and the `RERANK_FETCH_K` closest chunks (default 30) are fetched from `vector_db/`. Fast, but approximate, because the question and each chunk were embedded separately.
+2. **Reranking**: the cross-encoder `cross-encoder/ms-marco-MiniLM-L6-v2` reads the question and each candidate chunk together and scores how relevant the chunk is. The chunks are sorted by that score and the best `k` are kept.
+
+The score is a raw logit, not a probability, so it can be negative: only the order matters (higher is more relevant). Reranking always runs; it lives in `src/my_aws_rag/rerank.py`.
 
 ### 6. Ask a question (RAG answer)
 
@@ -146,7 +153,7 @@ Each result shows its rank, `doc_type`, source file and chunk text.
 uv run python -m my_aws_rag.answer "How do I enable versioning on an S3 bucket?"
 ```
 
-The script retrieves the `RETRIEVAL_K` most relevant chunks (default 10), adds them to an AWS-expert system prompt and sends the question to the configured LLM (`LLM_MODEL`). It prints the answer followed by the context chunks used, so you can check where the answer came from. The model answers in the language of the question.
+The script retrieves the `RETRIEVAL_K` most relevant chunks (default 10) with vector search plus reranking (see [Retrieve chunks](#5-retrieve-chunks-no-llm)), adds them to an AWS-expert system prompt and sends the question to the configured LLM (`LLM_MODEL`). It prints the answer followed by the context chunks used, so you can check where the answer came from. The model answers in the language of the question.
 
 Wrap the question in quotes so the shell passes it as a single argument.
 
@@ -168,7 +175,7 @@ print_answer(response, docs)
 #### Changing the behaviour
 
 - System prompt: edit `SYSTEM_PROMPT` in `answer.py`. Keep the `{context}` placeholder, which is where the retrieved chunks go.
-- Number of chunks, LLM, embeddings and chunking: see [Configuration](#configuration).
+- Number of chunks, reranker, LLM, embeddings and chunking: see [Configuration](#configuration).
 
 ### 7. Chat UI (Gradio)
 
@@ -198,9 +205,9 @@ Two evaluations are available, and they can be run separately:
 uv run python -m my_aws_rag.eval_app
 ```
 
-Opens in the browser. At the top, choose the categories to include and a **Max questions** limit (0 = all). Then:
+Opens in the browser. The header shows the embedding model, reranker and LLM in use. At the top, choose the categories to include and a **Max questions** limit (0 = all). Then:
 
-- **Retrieval** tab: pick `k` (chunks retrieved) and click **Run retrieval evaluation**. Shows the overall metrics, a bar chart per category, a box plot of per-question MRR, a sortable per-question table and a CSV download.
+- **Retrieval** tab: pick `k` (chunks kept after reranking) and click **Run retrieval evaluation**. Shows the overall metrics, a bar chart per category, a box plot of per-question MRR, a sortable per-question table and a CSV download.
 - **Answers (LLM judge)** tab: click **Run answer evaluation**. Shows the average scores, a bar chart per category, the distribution of 1–5 scores, a per-question table with the generated answer and the judge's feedback, and a CSV download. Try a small **Max questions** first to keep costs down. A question that fails is recorded in the table and left out of the averages.
 
 #### Evaluation from the command line
@@ -229,7 +236,9 @@ All settings live in one place, `src/my_aws_rag/config.py`, with sensible defaul
 | `EMBEDDING_PROVIDER` | `huggingface` | `huggingface` or `openai` |
 | `EMBEDDING_MODEL` | `all-MiniLM-L6-v2` | e.g. `text-embedding-3-large` with `openai` |
 | `CHUNK_SIZE` / `CHUNK_OVERLAP` | `1000` / `200` | Re-ingest with `--rebuild` after changing |
-| `RETRIEVAL_K` | `10` | Chunks sent to the LLM |
+| `RETRIEVAL_K` | `10` | Chunks sent to the LLM, after reranking |
+| `RERANKER_MODEL` | `cross-encoder/ms-marco-MiniLM-L6-v2` | Cross-encoder from Hugging Face |
+| `RERANK_FETCH_K` | `30` | Candidates fetched by vector search before reranking; more can surface missed chunks but is slower |
 | `LLM_PROVIDER` | `openai` | |
 | `LLM_MODEL` | `gpt-6-luna` | |
 | `LLM_TEMPERATURE` | `0` | |
