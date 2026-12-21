@@ -4,11 +4,37 @@ To support a new provider, add it to the matching Literal in config.py and a
 branch here; nothing else in the pipeline needs to change.
 """
 
+import openai
 from langchain_chroma import Chroma
 from langchain_core.embeddings import Embeddings
 from langchain_core.language_models import BaseChatModel
+from tenacity import (
+    retry,
+    retry_if_exception_type,
+    stop_after_attempt,
+    stop_after_delay,
+    wait_exponential,
+)
 
 from my_aws_rag.config import Settings, get_settings
+
+# Errors worth retrying: network problems, timeouts, rate limits and 5xx.
+# Auth errors or bad requests (4xx) fail immediately, since retrying won't help.
+TRANSIENT_API_ERRORS = (
+    openai.APIConnectionError,  # also covers APITimeoutError
+    openai.RateLimitError,
+    openai.InternalServerError,
+)
+
+# Decorator for functions that call a remote API (embeddings or LLM).
+# Waits 1s, 2s, 4s, ... (capped at 30s) between attempts and gives up after
+# 5 attempts or 2 minutes, whichever comes first, re-raising the last error.
+api_retry = retry(
+    retry=retry_if_exception_type(TRANSIENT_API_ERRORS),
+    wait=wait_exponential(multiplier=1, min=1, max=30),
+    stop=stop_after_attempt(5) | stop_after_delay(120),
+    reraise=True,
+)
 
 
 def get_embeddings(settings: Settings | None = None) -> Embeddings:

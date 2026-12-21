@@ -11,7 +11,7 @@ from langchain_core.documents import Document
 from langchain_core.messages import HumanMessage, SystemMessage, convert_to_messages
 
 from my_aws_rag.config import get_settings
-from my_aws_rag.providers import get_llm, get_vectorstore
+from my_aws_rag.providers import api_retry, get_llm, get_vectorstore
 
 settings = get_settings()
 
@@ -45,11 +45,20 @@ retriever = get_vectorstore(settings).as_retriever()
 llm = get_llm(settings)
 
 
+@api_retry
 def fetch_context(question: str) -> list[Document]:
     """
     Retrieve relevant context documents for a question.
     """
     return retriever.invoke(question, k=settings.retrieval_k)
+
+
+@api_retry
+def call_llm(messages: list) -> str:
+    """
+    Send the messages to the LLM and return the text of its reply.
+    """
+    return llm.invoke(messages).content
 
 
 def combined_question(question: str, history: list[dict] = []) -> str:
@@ -85,8 +94,7 @@ def answer_question(
     messages.append(
         HumanMessage(content=question)
     )  # append: a = [1,2] b = [3,4]  a.append(b) -> [1,2,[3,4]]
-    response = llm.invoke(messages)
-    return response.content, docs
+    return call_llm(messages), docs
 
 
 def print_answer(response: str, docs: list[Document]) -> None:

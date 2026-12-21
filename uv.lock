@@ -2137,6 +2137,7 @@ dependencies = [
     { name = "plotly" },
     { name = "pydantic-settings" },
     { name = "scikit-learn" },
+    { name = "tenacity" },
     { name = "tiktoken" },
     { name = "tqdm" },
 ]
@@ -2155,6 +2156,7 @@ requires-dist = [
     { name = "plotly", specifier = ">=7.2.0" },
     { name = "pydantic-settings", specifier = ">=2.16.4" },
     { name = "scikit-learn", specifier = ">=1.10.0" },
+    { name = "tenacity", specifier = ">=9.2.1" },
     { name = "tiktoken", specifier = ">=0.14.0" },
     { name = "tqdm", specifier = ">=4.70.1" },
 ]
