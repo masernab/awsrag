@@ -49,6 +49,12 @@ class Settings(BaseSettings):
     # --- Retrieval ------------------------------------------------------------
     retrieval_k: int = 10
 
+    # --- Reranking ------------------------------------------------------------
+    # RERANK_FETCH_K candidates are retrieved from the vector store and a
+    # cross-encoder keeps the best RETRIEVAL_K of them.
+    reranker_model: str = "cross-encoder/ms-marco-MiniLM-L6-v2"
+    rerank_fetch_k: int = 30
+
     # --- LLM ------------------------------------------------------------------
     llm_provider: Literal["openai"] = "openai"
     llm_model: str = "gpt-6-luna"
