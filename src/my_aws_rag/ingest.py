@@ -12,7 +12,7 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 from sklearn.manifold import TSNE
 
 from my_aws_rag.config import get_settings
-from my_aws_rag.providers import get_embeddings, get_vectorstore
+from my_aws_rag.providers import api_retry, get_embeddings, get_vectorstore
 
 settings = get_settings()
 KNOWLEDGE_BASE_PATH = str(settings.clean_docs_dir)
@@ -52,6 +52,7 @@ def create_chunks(documents, chunk_size=None, chunk_overlap=None):
     return chunks
 
 
+@api_retry
 def create_vectors_and_store(chunks: list[Document]):
     db_dir = settings.vector_db_dir
     print(

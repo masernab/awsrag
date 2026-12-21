@@ -26,7 +26,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, Field
 from tqdm import tqdm
 
-from my_aws_rag.providers import get_llm
+from my_aws_rag.providers import api_retry, get_llm
 from my_aws_rag.retrieve import load_retriever
 from my_aws_rag.testset import TestQuestion, load_tests
 
@@ -60,6 +60,7 @@ def ndcg(keyword: str, chunks: list[Document]) -> float:
     return dcg / idcg if idcg else 0.0
 
 
+@api_retry
 def evaluate_retrieval(test: TestQuestion, retriever=None) -> RetrievalEval:
     """Retrieve chunks for the test question and score them against its keywords."""
     retriever = retriever or load_retriever()
@@ -135,6 +136,13 @@ Generated answer:
 """
 
 
+@api_retry
+def judge_answer(messages: list) -> AnswerEval:
+    """Ask the judge LLM to grade an answer, using AnswerEval as the response format."""
+    judge = get_llm().with_structured_output(AnswerEval, method="json_schema")
+    return judge.invoke(messages)
+
+
 def evaluate_answer(test: TestQuestion, generated_answer: str | None = None) -> AnswerEval:
     """Grade the RAG answer for the test question against its reference answer.
 
@@ -146,7 +154,6 @@ def evaluate_answer(test: TestQuestion, generated_answer: str | None = None) -> 
 
         generated_answer, _ = answer_question(test.question)
 
-    judge = get_llm().with_structured_output(AnswerEval, method="json_schema")
     messages = [
         SystemMessage(content=JUDGE_SYSTEM_PROMPT),
         HumanMessage(
@@ -157,7 +164,7 @@ def evaluate_answer(test: TestQuestion, generated_answer: str | None = None) -> 
             )
         ),
     ]
-    return judge.invoke(messages)
+    return judge_answer(messages)
 
 
 def main():
