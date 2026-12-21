@@ -189,6 +189,7 @@ def build_app() -> gr.Blocks:
         gr.Markdown(
             "# AWS RAG Evaluation\n"
             f"Embeddings: `{settings.embedding_provider}:{settings.embedding_model}` · "
+            f"Reranker: `{settings.reranker_model}` · "
             f"LLM: `{settings.llm_provider}:{settings.llm_model}`"
         )
         with gr.Row():

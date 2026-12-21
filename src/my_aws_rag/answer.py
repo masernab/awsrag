@@ -11,7 +11,8 @@ from langchain_core.documents import Document
 from langchain_core.messages import HumanMessage, SystemMessage, convert_to_messages
 
 from my_aws_rag.config import get_settings
-from my_aws_rag.providers import api_retry, get_llm, get_vectorstore
+from my_aws_rag.providers import api_retry, get_llm
+from my_aws_rag.retrieve import load_retriever
 
 settings = get_settings()
 
@@ -41,7 +42,7 @@ Context (AWS documentation excerpts):
 {context}
 """
 
-retriever = get_vectorstore(settings).as_retriever()
+retriever = load_retriever()  # vector search + cross-encoder reranking
 llm = get_llm(settings)
 
 
@@ -50,7 +51,7 @@ def fetch_context(question: str) -> list[Document]:
     """
     Retrieve relevant context documents for a question.
     """
-    return retriever.invoke(question, k=settings.retrieval_k)
+    return retriever.invoke(question)
 
 
 @api_retry
@@ -79,7 +80,7 @@ def answer_question(
     # Obtiene todos los mensajes enviados por el user
     combined = combined_question(question, history)
 
-    # Obtiene los primeros K documentos de todas las preguntas del user
+    # Obtiene los primeros K documentos rankeados de todas las preguntas del user
     docs = fetch_context(combined)
 
     # Une todos el contenido de los documentos en un string
@@ -104,7 +105,9 @@ def print_answer(response: str, docs: list[Document]) -> None:
     print()
     print(f"=== Context ({len(docs)} chunks) ===")
     for rank, doc in enumerate(docs, start=1):
-        print(f"--- #{rank} | {doc.metadata.get('doc_type')} | {doc.metadata.get('source')}")
+        print(
+            f"--- #{rank} | {doc.metadata.get('doc_type')} | {doc.metadata.get('source')}"
+        )
         print(doc.page_content)
         print()
 
